@@ -2,15 +2,23 @@ const EDIT_TOOLS = ['Edit', 'Write', 'NotebookEdit']
 
 const expanded = new Set()
 
-function countLines(hunks) {
-  const lines = hunks.flatMap(hunk => hunk.lines)
+function changedLines(output) {
+  if (output.bashEditDiff) return output.bashEditDiff.files.flatMap(file => file.hunks).flatMap(hunk => hunk.lines)
+  if (output.type === 'create' && output.content) {
+    return output.content.replace(/\n$/, '').split('\n').map(line => `+${line}`)
+  }
+  return (output.structuredPatch ?? []).flatMap(hunk => hunk.lines)
+}
+
+function countLines(lines) {
   const added = lines.filter(line => line.startsWith('+')).length
   const removed = lines.filter(line => line.startsWith('-')).length
   return added + removed > 0 ? ` (+${added} −${removed})` : ''
 }
 
 function hasEditDiff(tool, output) {
-  return tool === 'NotebookEdit' || output.type === 'create' || output.structuredPatch?.length > 0
+  if (tool === 'NotebookEdit') return !output.error
+  return output.type === 'create' || output.structuredPatch?.length > 0
 }
 
 function countOmitted({ moreFiles = 0 } = {}) {
@@ -26,6 +34,9 @@ export function register(on) {
   on('ui.render', { component: 'ToolResult' }, async ($, e, next) => {
     const { tool, tool_use_id: id, output, isErrored, isExpanded } = e.props
     if (isErrored || isExpanded || !output) return next(e)
+    // Without fullscreen rendering the terminal reports no clicks, so a folded diff could not be opened:
+    // https://code.claude.com/docs/en/fullscreen
+    if (e.surface === 'terminal' && e.viewport?.isFullscreen === false) return next(e)
 
     const bashDiff = tool === 'Bash' ? output.bashEditDiff : undefined
     const isEdit = EDIT_TOOLS.includes(tool) && !output.staged && hasEditDiff(tool, output)
@@ -33,8 +44,7 @@ export function register(on) {
 
     const { Box, Button, Text, Client } = $.ui.resolve(e)
     const isOpen = expanded.has(id)
-    const hunks = bashDiff ? bashDiff.files.flatMap(file => file.hunks) : (output.structuredPatch ?? [])
-    const label = `${isOpen ? '▾' : '▸'} diff${countLines(hunks)}${countOmitted(bashDiff)}`
+    const label = `${isOpen ? '▾' : '▸'} diff${countLines(changedLines(output))}${countOmitted(bashDiff)}`
     const toggle = Button({
       key: `fold-${id}`,
       label,

@@ -1,6 +1,6 @@
 {
   "name": "fold-diffs",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Folds each diff to one line; click the line to expand or fold it",
   "license": "MIT"
 }

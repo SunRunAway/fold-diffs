@@ -14,14 +14,14 @@ A Claude Code mod that folds every diff in the transcript to one line. Click the
 /plugin install fold-diffs@fold-diffs
 ```
 
-Clicking needs [fullscreen rendering](https://code.claude.com/docs/en/fullscreen). Run `/tui fullscreen` to turn it on.
+Folding needs [fullscreen rendering](https://code.claude.com/docs/en/fullscreen), because the terminal reports no clicks without it. Run `/tui fullscreen` to turn it on. In the classic renderer, diffs are drawn as usual.
 
 ## What it folds
 
 - Diffs from `Edit`, `Write` and `NotebookEdit`.
 - Diffs of files that a `Bash` command changed. The command's own output stays visible.
 
-Errors, edits held for your review, and the `Ctrl+O` transcript are drawn as usual. Every diff starts folded again when you restart Claude Code.
+Errors, edits held for your review, and the `Ctrl+O` transcript are drawn as usual. Every diff starts folded again when you restart Claude Code. `/export` writes a folded diff as its one line.
 
 ## Develop
 

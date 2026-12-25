@@ -18,8 +18,14 @@ function stubEngine(on: any) {
   })
 }
 
-const mount = ($: any, id: string, tool: string, output: unknown, extra = {}, surface = 'terminal') =>
+const notebook = {
+  new_source: 'x', cell_type: 'code', language: 'python', edit_mode: 'replace',
+  notebook_path: '/repo/n.ipynb', original_file: '', updated_file: '',
+}
+
+const mount = ($: any, id: string, tool: string, output: unknown, extra = {}, surface = 'terminal', isFullscreen = true) =>
   $.ui.mount({
+    viewport: { columns: 100, rows: 30, isFullscreen },
     plugin: 'fold-diffs', surface, component: 'ToolResult', requestId: id,
     props: { tool_use_id: id, tool, output, isErrored: false, ...extra },
   })
@@ -94,11 +100,26 @@ test('desktop expands to the native result under the toggle', async ($, on) => {
   expect(await ui.find({ type: 'Text', text: 'helloFULL DIFF' })).toBeDefined()
 })
 
-test('a new file folds even though its patch is empty', async ($, on) => {
+test('a new file folds and counts the lines it was written with', async ($, on) => {
   stubEngine(on)
-  const ui = await mount($, 't9', 'Write', { type: 'create', filePath: '/repo/b.ts', content: 'x', structuredPatch: [], originalFile: null })
-  expect((await ui.find({ key: 'fold-t9' }))?.props.label).toBe('▸ diff')
+  const ui = await mount($, 't9', 'Write', { type: 'create', filePath: '/repo/b.ts', content: 'x\ny\n', structuredPatch: [], originalFile: null })
+  expect((await ui.find({ key: 'fold-t9' }))?.props.label).toBe('▸ diff (+2 −0)')
 })
+
+test('a notebook edit folds', async ($, on) => {
+  stubEngine(on)
+  const ui = await mount($, 't11', 'NotebookEdit', notebook)
+  expect((await ui.find({ key: 'fold-t11' }))?.props.label).toBe('▸ diff')
+})
+
+for (const [tool, output] of [['Edit', edit], ['Bash', bash]] as const) {
+  test(`${tool} is left alone where the terminal reports no clicks`, async ($, on) => {
+    stubEngine(on)
+    const ui = await mount($, 't12', tool, output, {}, 'terminal', false)
+    expect(await ui.find({ key: 'fold-t12' })).toBeUndefined()
+    expect(await ui.find({ text: /FULL DIFF/ })).toBeDefined()
+  })
+}
 
 test('the label names files the diff leaves out', async ($, on) => {
   stubEngine(on)
@@ -109,6 +130,7 @@ test('the label names files the diff leaves out', async ($, on) => {
 
 for (const [name, tool, output, extra] of [
   ['a staged edit awaiting review', 'Edit', { ...edit, staged: true }, {}],
+  ['a failed notebook edit', 'NotebookEdit', { ...notebook, error: 'no such cell' }, {}],
   ['a Write that changed nothing', 'Write', { ...edit, type: 'update', structuredPatch: [] }, {}],
   ['the ctrl+o transcript', 'Edit', edit, { isExpanded: true }],
   ['a Bash call that changed no files', 'Bash', { stdout: 'hi', stderr: '', interrupted: false }, {}],
