@@ -1,0 +1,12 @@
+{
+  "name": "fold-diffs",
+  "description": "Click-to-expand diffs for Claude Code",
+  "owner": { "name": "fold-diffs" },
+  "plugins": [
+    {
+      "name": "fold-diffs",
+      "source": "./",
+      "description": "Folds each diff to one line; click the line to expand or fold it"
+    }
+  ]
+}
