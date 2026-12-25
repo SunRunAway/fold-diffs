@@ -18,9 +18,9 @@ function stubEngine(on: any) {
   })
 }
 
-const mount = ($: any, id: string, tool: string, output: unknown, extra = {}) =>
+const mount = ($: any, id: string, tool: string, output: unknown, extra = {}, surface = 'terminal') =>
   $.ui.mount({
-    plugin: 'fold-diffs', surface: 'terminal', component: 'ToolResult',
+    plugin: 'fold-diffs', surface, component: 'ToolResult', requestId: id,
     props: { tool_use_id: id, tool, output, isErrored: false, ...extra },
   })
 
@@ -64,8 +64,52 @@ test('Bash keeps its output and folds only the diff', async ($, on) => {
   expect(await ui.find({ text: /FULL DIFF/ })).toBeDefined()
 })
 
+test('the Bash toggle stays between the output and the diff', async ($, on) => {
+  stubEngine(on)
+  const ui = await mount($, 't6', 'Bash', bash)
+  const position = async () => ((await ui.drawn()) as any).children.findIndex((c: any) => c.type === 'Button')
+  expect(await position()).toBe(1)
+  await ui.press({ key: 'fold-t6' })
+  expect(await position()).toBe(1)
+  expect(await ui.find({ type: 'Text', text: 'hello' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'FULL DIFF' })).toBeDefined()
+})
+
+for (const [tool, output] of [['Edit', edit], ['Bash', bash]] as const) {
+  test(`a click on an expanded ${tool} diff folds it`, async ($, on) => {
+    stubEngine(on)
+    const ui = await mount($, 't7', tool, output)
+    await ui.press({ key: 'fold-t7' })
+    await ui.pointer({ type: 'down', x: 2, y: 0, button: 'left' })
+    await ui.pointer({ type: 'up', x: 2, y: 0, button: 'left' })
+    expect((await ui.find({ key: 'fold-t7' }))?.props.label).toContain('▸')
+    expect(await ui.find({ text: /FULL DIFF/ })).toBeUndefined()
+  })
+}
+
+test('desktop expands to the native result under the toggle', async ($, on) => {
+  stubEngine(on)
+  const ui = await mount($, 't8', 'Bash', bash, {}, 'desktop')
+  await ui.press({ key: 'fold-t8' })
+  expect(await ui.find({ type: 'Text', text: 'helloFULL DIFF' })).toBeDefined()
+})
+
+test('a new file folds even though its patch is empty', async ($, on) => {
+  stubEngine(on)
+  const ui = await mount($, 't9', 'Write', { type: 'create', filePath: '/repo/b.ts', content: 'x', structuredPatch: [], originalFile: null })
+  expect((await ui.find({ key: 'fold-t9' }))?.props.label).toBe('▸ diff')
+})
+
+test('the label names files the diff leaves out', async ($, on) => {
+  stubEngine(on)
+  const partial = { ...bash, bashEditDiff: { ...bash.bashEditDiff, moreFiles: 2 } }
+  const ui = await mount($, 't10', 'Bash', partial)
+  expect((await ui.find({ key: 'fold-t10' }))?.props.label).toBe('▸ diff (+2 −1), 2 more files')
+})
+
 for (const [name, tool, output, extra] of [
   ['a staged edit awaiting review', 'Edit', { ...edit, staged: true }, {}],
+  ['a Write that changed nothing', 'Write', { ...edit, type: 'update', structuredPatch: [] }, {}],
   ['the ctrl+o transcript', 'Edit', edit, { isExpanded: true }],
   ['a Bash call that changed no files', 'Bash', { stdout: 'hi', stderr: '', interrupted: false }, {}],
 ] as const) {

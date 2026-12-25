@@ -1,6 +1,6 @@
 # fold-diffs
 
-A Claude Code mod that folds every diff in the transcript to one line. Click the line to expand that diff, click again to fold it. There is nothing to configure.
+A Claude Code mod that folds every diff in the transcript to one line. Click the line to expand that diff; click the line or the diff itself to fold it. There is nothing to configure.
 
 ```
 ● Update(src/a.ts)
